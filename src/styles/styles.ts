@@ -18,6 +18,8 @@ export const styles = StyleSheet.create({
     backgroundColor: COLORS.cream,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
+    zIndex: 10,
+    elevation: 3,
   },
 
   brand: {
@@ -35,6 +37,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
+    overflow: "hidden",
   },
 
   brandMarkText: {
@@ -75,6 +78,14 @@ export const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 7,
+    shadowColor: COLORS.primary,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
   },
 
   navOrderText: {
@@ -151,7 +162,8 @@ export const styles = StyleSheet.create({
 
   heroHeading: {
     width: "100%",
-    marginTop: 5,
+    marginTop: 15,
+    marginBottom: 25,
     alignItems: "flex-start",
   },
 
@@ -169,6 +181,8 @@ export const styles = StyleSheet.create({
     alignSelf: "flex-start",
     padding: 0,
     gap: 8,
+    marginTop: 25,
+    marginBottom: 25,
   },
 
   heroHighlight: {
@@ -286,22 +300,31 @@ export const styles = StyleSheet.create({
     width: "100%",
     minHeight: 320,
     backgroundColor: COLORS.primary,
-    borderRadius: 14,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
     position: "relative",
+    shadowColor: COLORS.primary,
+    shadowOffset: {
+      width: 0,
+      height: 12,
+    },
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    elevation: 7,
   },
 
   heroCircle: {
-    height: 220,
-    width: 220,
+    height: 175,
+    width: 175,
     borderRadius: 150,
     borderWidth: 2,
     borderColor: COLORS.orange,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#B92325",
+    overflow: "hidden",
   },
 
   heroFoodImage: {
@@ -328,12 +351,20 @@ export const styles = StyleSheet.create({
 
   heroBadge: {
     position: "absolute",
-    bottom: 14,
+    bottom: 100,
     right: 14,
     backgroundColor: COLORS.orange,
     paddingHorizontal: 15,
     paddingVertical: 11,
-    borderRadius: 6,
+    borderRadius: 8,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 4,
   },
 
   heroBadgeTop: {
@@ -430,6 +461,14 @@ export const styles = StyleSheet.create({
   categoryActive: {
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
+    shadowColor: COLORS.primary,
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 5,
+    elevation: 2,
   },
 
   categoryText: {
@@ -489,17 +528,26 @@ export const styles = StyleSheet.create({
   foodGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 14,
+    alignItems: "stretch",
     justifyContent: "flex-start",
+    gap: 22,
   },
 
   foodCard: {
     backgroundColor: COLORS.white,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
     overflow: "hidden",
     marginBottom: 8,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.06,
+    shadowRadius: 9,
+    elevation: 2,
   },
 
   foodCardVisual: {
@@ -672,7 +720,7 @@ export const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: 12,
     overflow: "hidden",
   },
 
@@ -759,10 +807,18 @@ export const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 650,
     padding: 18,
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: COLORS.white,
     borderWidth: 1,
     borderColor: COLORS.border,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 5,
+    },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
   },
 
   cartHeading: {
@@ -1070,7 +1126,6 @@ export const styles = StyleSheet.create({
   },
 
   // FLOATING CART
-
   floatingCartWrapper: {
     position: "absolute",
     bottom: Platform.OS === "web" ? 30 : 24,
@@ -1170,7 +1225,6 @@ export const styles = StyleSheet.create({
   },
 
   // BACK TO TOP
-
   backToTop: {
     position: "absolute",
     right: 20,

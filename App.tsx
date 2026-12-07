@@ -1,4 +1,10 @@
-import React, { useMemo, useState, useRef, useEffect } from "react";
+import React, {
+  useMemo,
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+} from "react";
 
 import {
   View,
@@ -12,6 +18,7 @@ import {
   SafeAreaView,
   Image,
   Animated,
+  Easing,
 } from "react-native";
 
 import { COLORS, BUSINESS } from "./src/constants/brand";
@@ -25,13 +32,77 @@ import {
   sendWhatsAppOrder as sendOrderToWhatsApp,
 } from "./src/utils/whatsapp";
 
+// --------------------------------------------------
+// ANIMATED SECTION
+// --------------------------------------------------
+
+type AnimatedSectionProps = {
+  children: React.ReactNode;
+  style?: object;
+  delay?: number;
+};
+
+function AnimatedSection({ children, style, delay = 0 }: AnimatedSectionProps) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(35)).current;
+  const hasAnimated = useRef(false);
+
+  const animateIn = useCallback(() => {
+    if (hasAnimated.current) return;
+
+    hasAnimated.current = true;
+
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 700,
+        delay,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 700,
+        delay,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [delay, opacity, translateY]);
+
+  useEffect(() => {
+    animateIn();
+  }, [animateIn]);
+
+  return (
+    <Animated.View
+      onLayout={animateIn}
+      style={[
+        style,
+        {
+          opacity,
+          transform: [{ translateY }],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+// --------------------------------------------------
+// MAIN APP
+// --------------------------------------------------
+
 export default function App() {
   const { width } = useWindowDimensions();
 
   const isDesktop = width >= 900;
   const isTablet = width >= 600;
 
+  // --------------------------------------------------
   // STATES
+  // --------------------------------------------------
 
   const [activeCategory, setActiveCategory] = useState("All");
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -39,14 +110,31 @@ export default function App() {
   const [specialRequest, setSpecialRequest] = useState("");
   const [showBackToTop, setShowBackToTop] = useState(false);
 
+  // --------------------------------------------------
   // REFERENCES
+  // --------------------------------------------------
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const orderSectionY = useRef(0);
 
   const floatingCartAnimation = useRef(new Animated.Value(0)).current;
 
+  const heroOpacity = useRef(new Animated.Value(0)).current;
+  const heroTranslateY = useRef(new Animated.Value(35)).current;
+  const heroImageScale = useRef(new Animated.Value(0.85)).current;
+
+  const foodFloat = useRef(new Animated.Value(0)).current;
+  const foodRotate = useRef(new Animated.Value(0)).current;
+
+  const categoryAnimation = useRef(new Animated.Value(1)).current;
+
+  const backToTopAnimation = useRef(new Animated.Value(0)).current;
+
+  const cartPulse = useRef(new Animated.Value(1)).current;
+
+  // --------------------------------------------------
   // CART TOTALS
+  // --------------------------------------------------
 
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -55,7 +143,79 @@ export default function App() {
     0,
   );
 
+  // --------------------------------------------------
+  // HERO ENTRANCE ANIMATION
+  // --------------------------------------------------
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(heroOpacity, {
+        toValue: 1,
+        duration: 900,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+
+      Animated.spring(heroTranslateY, {
+        toValue: 0,
+        friction: 8,
+        tension: 45,
+        useNativeDriver: true,
+      }),
+
+      Animated.spring(heroImageScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 45,
+        delay: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [heroOpacity, heroTranslateY, heroImageScale]);
+
+  // --------------------------------------------------
+  // FLOATING FOOD IMAGE
+  // --------------------------------------------------
+
+  useEffect(() => {
+    const floatAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(foodFloat, {
+          toValue: 1,
+          duration: 2200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(foodFloat, {
+          toValue: 0,
+          duration: 2200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+
+    const rotateAnimation = Animated.loop(
+      Animated.timing(foodRotate, {
+        toValue: 1,
+        duration: 18000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    );
+
+    floatAnimation.start();
+    rotateAnimation.start();
+
+    return () => {
+      floatAnimation.stop();
+      rotateAnimation.stop();
+    };
+  }, [foodFloat, foodRotate]);
+
+  // --------------------------------------------------
   // FLOATING CART ANIMATION
+  // --------------------------------------------------
 
   useEffect(() => {
     Animated.spring(floatingCartAnimation, {
@@ -64,9 +224,39 @@ export default function App() {
       friction: 7,
       tension: 60,
     }).start();
-  }, [totalItems, floatingCartAnimation]);
 
+    if (totalItems > 0) {
+      Animated.sequence([
+        Animated.spring(cartPulse, {
+          toValue: 1.08,
+          friction: 4,
+          useNativeDriver: true,
+        }),
+        Animated.spring(cartPulse, {
+          toValue: 1,
+          friction: 5,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [totalItems, floatingCartAnimation, cartPulse]);
+
+  // --------------------------------------------------
+  // BACK TO TOP ANIMATION
+  // --------------------------------------------------
+
+  useEffect(() => {
+    Animated.spring(backToTopAnimation, {
+      toValue: showBackToTop ? 1 : 0,
+      useNativeDriver: true,
+      friction: 8,
+      tension: 65,
+    }).start();
+  }, [showBackToTop, backToTopAnimation]);
+
+  // --------------------------------------------------
   // ADD TO CART
+  // --------------------------------------------------
 
   const addToCart = (food: Food, portion: Portion) => {
     const cartId = `${food.id}-${portion.name}`;
@@ -76,7 +266,12 @@ export default function App() {
 
       if (existing) {
         return previous.map((item) =>
-          item.id === cartId ? { ...item, quantity: item.quantity + 1 } : item,
+          item.id === cartId
+            ? {
+                ...item,
+                quantity: item.quantity + 1,
+              }
+            : item,
         );
       }
 
@@ -93,7 +288,9 @@ export default function App() {
     });
   };
 
+  // --------------------------------------------------
   // UPDATE CART QUANTITY
+  // --------------------------------------------------
 
   const updateQuantity = (id: string, change: number) => {
     setCart((previous) =>
@@ -110,7 +307,9 @@ export default function App() {
     );
   };
 
+  // --------------------------------------------------
   // FILTER MENU
+  // --------------------------------------------------
 
   const visibleSections = useMemo(() => {
     if (activeCategory === "All") {
@@ -120,7 +319,33 @@ export default function App() {
     return menuSections.filter((section) => section.title === activeCategory);
   }, [activeCategory]);
 
+  // --------------------------------------------------
+  // CATEGORY TRANSITION
+  // --------------------------------------------------
+
+  const changeCategory = (category: string) => {
+    if (category === activeCategory) return;
+
+    Animated.timing(categoryAnimation, {
+      toValue: 0,
+      duration: 160,
+      useNativeDriver: true,
+    }).start(() => {
+      setActiveCategory(category);
+      categoryAnimation.setValue(0);
+
+      Animated.spring(categoryAnimation, {
+        toValue: 1,
+        friction: 8,
+        tension: 55,
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  // --------------------------------------------------
   // WHATSAPP ORDER
+  // --------------------------------------------------
 
   const handleWhatsAppOrder = () => {
     if (!cart.length) return;
@@ -132,7 +357,9 @@ export default function App() {
     void openWhatsApp();
   };
 
+  // --------------------------------------------------
   // CONTACT ACTIONS
+  // --------------------------------------------------
 
   const openInstagram = () => {
     void Linking.openURL(BUSINESS.instagram);
@@ -142,10 +369,17 @@ export default function App() {
     void Linking.openURL(`tel:+${BUSINESS.phone}`);
   };
 
+  // --------------------------------------------------
   // SCROLL ACTIONS
+  // --------------------------------------------------
 
   const scrollToMenu = () => {
     setActiveCategory("All");
+
+    scrollViewRef.current?.scrollTo({
+      y: 650,
+      animated: true,
+    });
   };
 
   const scrollToTop = () => {
@@ -174,14 +408,45 @@ export default function App() {
     setShowBackToTop(scrollPosition > 450);
   };
 
+  // --------------------------------------------------
+  // ANIMATED VALUES
+  // --------------------------------------------------
+
+  const foodTranslateY = foodFloat.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -15],
+  });
+
+  const foodRotation = foodRotate.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "360deg"],
+  });
+
+  const categoryOpacity = categoryAnimation;
+
+  const categoryTranslateY = categoryAnimation.interpolate({
+    inputRange: [0, 1],
+    outputRange: [15, 0],
+  });
+
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="dark-content" />
 
-      {/* NAVIGATION */}
+      {/* ==============================================
+          NAVIGATION
+      ============================================== */}
 
       <View style={styles.nav}>
-        <TouchableOpacity onPress={scrollToTop} style={styles.brand}>
+        <TouchableOpacity
+          onPress={scrollToTop}
+          style={styles.brand}
+          activeOpacity={0.8}
+        >
           <View style={styles.brandMark}>
             <Image
               source={require("./assets/logo.png")}
@@ -207,40 +472,50 @@ export default function App() {
             </Text>
 
             <Text style={styles.navLink}>About Us</Text>
-
             <Text style={styles.navLink}>Contact</Text>
           </View>
         )}
 
-        <TouchableOpacity style={styles.navOrder} onPress={handleOpenWhatsApp}>
+        <TouchableOpacity
+          style={styles.navOrder}
+          onPress={handleOpenWhatsApp}
+          activeOpacity={0.8}
+        >
           <Text style={styles.navOrderText}>Order Now ↗</Text>
         </TouchableOpacity>
       </View>
 
-      {/* MAIN PAGE SCROLLVIEW */}
+      {/* ==============================================
+          MAIN PAGE
+      ============================================== */}
 
       <ScrollView
         ref={scrollViewRef}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{
+          paddingBottom: 110,
+        }}
         onScroll={handleScroll}
         scrollEventThrottle={16}
       >
-        {/* HERO */}
+        {/* ==========================================
+            HERO
+        ========================================== */}
 
-        <View
+        <Animated.View
           style={[
             styles.hero,
             {
               paddingHorizontal: isDesktop ? 75 : 24,
               flexDirection: isDesktop ? "row" : "column",
+              opacity: heroOpacity,
+              transform: [{ translateY: heroTranslateY }],
             },
           ]}
         >
           <View style={styles.heroContent}>
             <View style={styles.eyebrow}>
               <View style={styles.eyebrowDot} />
-
               <Text style={styles.eyebrowText}>A TASTE OF CALABAR</Text>
             </View>
 
@@ -255,7 +530,12 @@ export default function App() {
 
               <View style={styles.heroHeading}>
                 <Text
-                  style={[styles.heroTitle, { fontSize: isDesktop ? 70 : 47 }]}
+                  style={[
+                    styles.heroTitle,
+                    {
+                      fontSize: isDesktop ? 70 : 47,
+                    },
+                  ]}
                 >
                   Real food.
                 </Text>
@@ -264,7 +544,9 @@ export default function App() {
                   <Text
                     style={[
                       styles.heroHighlight,
-                      { fontSize: isDesktop ? 70 : 45 },
+                      {
+                        fontSize: isDesktop ? 70 : 45,
+                      },
                     ]}
                   >
                     Real flavour.
@@ -275,7 +557,12 @@ export default function App() {
 
                 <View style={styles.heroLastWrapper}>
                   <Text
-                    style={[styles.heroLast, { fontSize: isDesktop ? 70 : 47 }]}
+                    style={[
+                      styles.heroLast,
+                      {
+                        fontSize: isDesktop ? 70 : 47,
+                      },
+                    ]}
                   >
                     Real love.
                   </Text>
@@ -293,34 +580,6 @@ export default function App() {
               </View>
             </View>
 
-            {/* HERO DESCRIPTION */}
-
-            {/*
-            <Text style={styles.heroDescription}>
-              Authentic Calabar flavours, cooked fresh and served with love.
-            </Text>
-
-            <View style={styles.heroButtons}>
-              <TouchableOpacity
-                style={styles.primaryButton}
-                onPress={scrollToMenu}
-              >
-                <Text style={styles.primaryButtonText}>
-                  Explore Our Menu →
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.secondaryButton}
-                onPress={handleOpenWhatsApp}
-              >
-                <Text style={styles.secondaryButtonText}>
-                  Order on WhatsApp
-                </Text>
-              </TouchableOpacity>
-            </View>
-            */}
-
             <View style={styles.heroNote}>
               <Text style={styles.heroNoteText}>
                 ♥ Made with love. Served with pride.
@@ -328,16 +587,46 @@ export default function App() {
             </View>
           </View>
 
+          {/* HERO VISUAL */}
+
           <View
-            style={[styles.heroVisual, { minHeight: isDesktop ? 450 : 270 }]}
+            style={[
+              styles.heroVisual,
+              {
+                minHeight: isDesktop ? 450 : 270,
+              },
+            ]}
           >
-            <View style={styles.heroCircle}>
-              <Image
-                source={require("./assets/africanMeal.png")}
-                style={styles.heroFoodImage}
-                resizeMode="contain"
-              />
-            </View>
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                width: isDesktop ? 370 : 245,
+                height: isDesktop ? 370 : 245,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderStyle: "dashed",
+                borderColor: COLORS.primary + "55",
+                transform: [{ rotate: foodRotation }],
+              }}
+            />
+
+            <Animated.View
+              style={{
+                transform: [
+                  { translateY: foodTranslateY },
+                  { scale: heroImageScale },
+                ],
+              }}
+            >
+              <View style={styles.heroCircle}>
+                <Image
+                  source={require("./assets/africanMeal.png")}
+                  style={styles.heroFoodImage}
+                  resizeMode="contain"
+                />
+              </View>
+            </Animated.View>
 
             <Text style={styles.heroVisualTitle}>THE TASTE OF HOME</Text>
 
@@ -349,9 +638,11 @@ export default function App() {
               <Text style={styles.heroBadgeBottom}>ALWAYS DELICIOUS</Text>
             </View>
           </View>
-        </View>
+        </Animated.View>
 
-        {/* BRAND STRIP */}
+        {/* ==========================================
+            BRAND STRIP
+        ========================================== */}
 
         <View style={styles.brandStrip}>
           <Text style={styles.stripText}>AUTHENTIC CALABAR TASTE</Text>
@@ -365,9 +656,11 @@ export default function App() {
           <Text style={styles.stripText}>MADE WITH LOVE</Text>
         </View>
 
-        {/* MENU INTRODUCTION */}
+        {/* ==========================================
+            MENU INTRODUCTION
+        ========================================== */}
 
-        <View style={styles.menuIntro}>
+        <AnimatedSection style={styles.menuIntro}>
           <Text style={styles.sectionEyebrow}>GOOD FOOD STARTS HERE</Text>
 
           <Text style={styles.sectionTitle}>Explore Our Menu</Text>
@@ -376,9 +669,11 @@ export default function App() {
             From rich pepper soups to traditional soups and delicious stews,
             there's something for every craving.
           </Text>
-        </View>
+        </AnimatedSection>
 
-        {/* CATEGORY FILTER */}
+        {/* ==========================================
+            CATEGORY FILTER
+        ========================================== */}
 
         <ScrollView
           horizontal
@@ -391,7 +686,8 @@ export default function App() {
             return (
               <TouchableOpacity
                 key={category}
-                onPress={() => setActiveCategory(category)}
+                onPress={() => changeCategory(category)}
+                activeOpacity={0.75}
                 style={[
                   styles.categoryButton,
                   selected && styles.categoryActive,
@@ -410,41 +706,63 @@ export default function App() {
           })}
         </ScrollView>
 
-        {/* MENU SECTIONS */}
+        {/* ==========================================
+            MENU SECTIONS
+        ========================================== */}
 
-        {visibleSections.map((section, sectionIndex) => (
-          <View key={section.title} style={styles.menuSection}>
-            <View style={styles.menuSectionHeading}>
-              <View>
-                <Text style={styles.sectionNumber}>
-                  0{sectionIndex + 1} / MENU
-                </Text>
+        <Animated.View
+          style={{
+            opacity: categoryOpacity,
+            transform: [{ translateY: categoryTranslateY }],
+          }}
+        >
+          {visibleSections.map((section, sectionIndex) => (
+            <View key={section.title} style={styles.menuSection}>
+              <View style={styles.menuSectionHeading}>
+                <View>
+                  <Text style={styles.sectionNumber}>
+                    0{sectionIndex + 1} / MENU
+                  </Text>
 
-                <Text style={styles.menuSectionTitle}>{section.title}</Text>
+                  <Text style={styles.menuSectionTitle}>{section.title}</Text>
 
-                <Text style={styles.menuSectionSub}>{section.subtitle}</Text>
+                  <Text style={styles.menuSectionSub}>{section.subtitle}</Text>
+                </View>
+
+                <Text style={styles.menuDecor}>✦</Text>
               </View>
 
-              <Text style={styles.menuDecor}>✦</Text>
+              <View
+                style={[
+                  styles.foodGrid,
+                  {
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    justifyContent: "flex-start",
+                    alignItems: "stretch",
+                  },
+                ]}
+              >
+                {section.items.map((food, foodIndex) => (
+                  <FoodCard
+                    key={food.id}
+                    food={food}
+                    isDesktop={isDesktop}
+                    isTablet={isTablet}
+                    onAdd={addToCart}
+                    animationDelay={Math.min(foodIndex * 65, 300)}
+                  />
+                ))}
+              </View>
             </View>
+          ))}
+        </Animated.View>
 
-            <View style={[styles.foodGrid, { justifyContent: "flex-start" }]}>
-              {section.items.map((food) => (
-                <FoodCard
-                  key={food.id}
-                  food={food}
-                  isDesktop={isDesktop}
-                  isTablet={isTablet}
-                  onAdd={addToCart}
-                />
-              ))}
-            </View>
-          </View>
-        ))}
+        {/* ==========================================
+            ABOUT SECTION
+        ========================================== */}
 
-        {/* ABOUT SECTION */}
-
-        <View
+        <AnimatedSection
           style={[
             styles.aboutSection,
             {
@@ -485,144 +803,185 @@ export default function App() {
 
             <Text style={styles.aboutSignature}>Dee Kitchen Tasta ♥</Text>
           </View>
-        </View>
+        </AnimatedSection>
 
-        {/* ORDER SECTION */}
+        {/* ==========================================
+            ORDER SECTION
+        ========================================== */}
 
-        <View
-          style={styles.orderSection}
-          onLayout={(event) => {
-            orderSectionY.current = event.nativeEvent.layout.y;
-          }}
-        >
-          <Text style={styles.sectionEyebrow}>YOUR CRAVINGS, OUR PRIORITY</Text>
+        <AnimatedSection style={styles.orderSection}>
+          <View
+            onLayout={(event) => {
+              orderSectionY.current = event.nativeEvent.layout.y;
+            }}
+          >
+            <Text style={styles.sectionEyebrow}>
+              YOUR CRAVINGS, OUR PRIORITY
+            </Text>
 
-          <Text style={styles.orderTitle}>Ready to taste the goodness?</Text>
+            <Text style={styles.orderTitle}>Ready to taste the goodness?</Text>
 
-          <Text style={styles.orderDescription}>
-            Add your favourites to your order and send them straight to us on
-            WhatsApp.
-          </Text>
+            <Text style={styles.orderDescription}>
+              Add your favourites to your order and send them straight to us on
+              WhatsApp.
+            </Text>
 
-          <View style={styles.cartContainer}>
-            <View style={styles.cartHeading}>
-              <View>
-                <Text style={styles.cartTitle}>Your Order</Text>
+            <View style={styles.cartContainer}>
+              <View style={styles.cartHeading}>
+                <View>
+                  <Text style={styles.cartTitle}>Your Order</Text>
 
-                <Text style={styles.cartSubtitle}>
-                  {totalItems} item(s) selected
-                </Text>
+                  <Text style={styles.cartSubtitle}>
+                    {totalItems} item(s) selected
+                  </Text>
+                </View>
+
+                <Text style={styles.cartIcon}>🛒</Text>
               </View>
 
-              <Text style={styles.cartIcon}>🛒</Text>
-            </View>
+              {cart.length === 0 ? (
+                <View style={styles.emptyCart}>
+                  <Text style={styles.emptyCartIcon}>🥘</Text>
 
-            {cart.length === 0 ? (
-              <View style={styles.emptyCart}>
-                <Text style={styles.emptyCartIcon}>🥘</Text>
+                  <Text style={styles.emptyCartTitle}>
+                    Your basket is empty
+                  </Text>
 
-                <Text style={styles.emptyCartTitle}>Your basket is empty</Text>
+                  <Text style={styles.emptyCartText}>
+                    Explore our menu and add something delicious.
+                  </Text>
 
-                <Text style={styles.emptyCartText}>
-                  Explore our menu and add something delicious.
-                </Text>
-              </View>
-            ) : (
-              cart.map((item) => (
-                <View key={item.id} style={styles.cartItem}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.cartItemName}>{item.name}</Text>
-
-                    <Text style={styles.cartItemPortion}>
-                      {item.portion} · {money(item.price)}
+                  <TouchableOpacity
+                    onPress={scrollToMenu}
+                    activeOpacity={0.8}
+                    style={{
+                      marginTop: 18,
+                      backgroundColor: COLORS.primary,
+                      paddingHorizontal: 22,
+                      paddingVertical: 12,
+                      borderRadius: 30,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: "#FFFFFF",
+                        fontWeight: "700",
+                      }}
+                    >
+                      Explore Menu →
                     </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                cart.map((item) => (
+                  <Animated.View
+                    key={item.id}
+                    style={[
+                      styles.cartItem,
+                      {
+                        transform: [{ scale: cartPulse }],
+                      },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cartItemName}>{item.name}</Text>
+
+                      <Text style={styles.cartItemPortion}>
+                        {item.portion} · {money(item.price)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.quantityControls}>
+                      <TouchableOpacity
+                        onPress={() => updateQuantity(item.id, -1)}
+                        style={styles.quantityButton}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.quantityText}>−</Text>
+                      </TouchableOpacity>
+
+                      <Text style={styles.quantityValue}>{item.quantity}</Text>
+
+                      <TouchableOpacity
+                        onPress={() => updateQuantity(item.id, 1)}
+                        style={styles.quantityButton}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.quantityText}>+</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <Text style={styles.cartItemPrice}>
+                      {money(item.price * item.quantity)}
+                    </Text>
+                  </Animated.View>
+                ))
+              )}
+
+              {cart.length > 0 && (
+                <>
+                  <View style={styles.cartDivider} />
+
+                  <Text style={styles.inputLabel}>Your name</Text>
+
+                  <TextInput
+                    placeholder="Enter your name"
+                    placeholderTextColor={COLORS.muted}
+                    value={customerName}
+                    onChangeText={setCustomerName}
+                    style={styles.textInput}
+                  />
+
+                  <Text style={styles.inputLabel}>
+                    Special requests (optional)
+                  </Text>
+
+                  <TextInput
+                    placeholder="Any special instructions?"
+                    placeholderTextColor={COLORS.muted}
+                    value={specialRequest}
+                    onChangeText={setSpecialRequest}
+                    style={[
+                      styles.textInput,
+                      {
+                        minHeight: 85,
+                        textAlignVertical: "top",
+                      },
+                    ]}
+                    multiline
+                  />
+
+                  <View style={styles.totalRow}>
+                    <Text style={styles.totalLabel}>Estimated total</Text>
+
+                    <Text style={styles.totalValue}>{money(totalPrice)}</Text>
                   </View>
 
-                  <View style={styles.quantityControls}>
-                    <TouchableOpacity
-                      onPress={() => updateQuantity(item.id, -1)}
-                      style={styles.quantityButton}
-                    >
-                      <Text style={styles.quantityText}>−</Text>
-                    </TouchableOpacity>
-
-                    <Text style={styles.quantityValue}>{item.quantity}</Text>
-
-                    <TouchableOpacity
-                      onPress={() => updateQuantity(item.id, 1)}
-                      style={styles.quantityButton}
-                    >
-                      <Text style={styles.quantityText}>+</Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  <Text style={styles.cartItemPrice}>
-                    {money(item.price * item.quantity)}
+                  <Text style={styles.checkoutNote}>
+                    Delivery or pickup arrangements and any applicable charges
+                    will be confirmed on WhatsApp.
                   </Text>
-                </View>
-              ))
-            )}
 
-            {cart.length > 0 && (
-              <>
-                <View style={styles.cartDivider} />
-
-                <Text style={styles.inputLabel}>Your name</Text>
-
-                <TextInput
-                  placeholder="Enter your name"
-                  placeholderTextColor={COLORS.muted}
-                  value={customerName}
-                  onChangeText={setCustomerName}
-                  style={styles.textInput}
-                />
-
-                <Text style={styles.inputLabel}>
-                  Special requests (optional)
-                </Text>
-
-                <TextInput
-                  placeholder="Any special instructions?"
-                  placeholderTextColor={COLORS.muted}
-                  value={specialRequest}
-                  onChangeText={setSpecialRequest}
-                  style={[
-                    styles.textInput,
-                    {
-                      minHeight: 85,
-                      textAlignVertical: "top",
-                    },
-                  ]}
-                  multiline
-                />
-
-                <View style={styles.totalRow}>
-                  <Text style={styles.totalLabel}>Estimated total</Text>
-
-                  <Text style={styles.totalValue}>{money(totalPrice)}</Text>
-                </View>
-
-                <Text style={styles.checkoutNote}>
-                  Delivery or pickup arrangements and any applicable charges
-                  will be confirmed on WhatsApp.
-                </Text>
-
-                <TouchableOpacity
-                  style={styles.whatsappButton}
-                  onPress={handleWhatsAppOrder}
-                >
-                  <Text style={styles.whatsappButtonText}>
-                    Send Order via WhatsApp ↗
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
+                  <TouchableOpacity
+                    style={styles.whatsappButton}
+                    onPress={handleWhatsAppOrder}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.whatsappButtonText}>
+                      Send Order via WhatsApp ↗
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
           </View>
-        </View>
+        </AnimatedSection>
 
-        {/* CONTACT */}
+        {/* ==========================================
+            CONTACT
+        ========================================== */}
 
-        <View style={styles.contactSection}>
+        <AnimatedSection style={styles.contactSection}>
           <View style={styles.contactContent}>
             <Text style={styles.sectionEyebrow}>
               WE'D LOVE TO HEAR FROM YOU
@@ -637,7 +996,11 @@ export default function App() {
               touch with us.
             </Text>
 
-            <TouchableOpacity onPress={openPhone} style={styles.contactItem}>
+            <TouchableOpacity
+              onPress={openPhone}
+              style={styles.contactItem}
+              activeOpacity={0.75}
+            >
               <Text style={styles.contactIcon}>☎</Text>
 
               <View>
@@ -650,6 +1013,7 @@ export default function App() {
             <TouchableOpacity
               onPress={openInstagram}
               style={styles.contactItem}
+              activeOpacity={0.75}
             >
               <Text style={styles.contactIcon}>◎</Text>
 
@@ -673,17 +1037,20 @@ export default function App() {
             <TouchableOpacity
               style={styles.contactButton}
               onPress={handleOpenWhatsApp}
+              activeOpacity={0.8}
             >
               <Text style={styles.contactButtonText}>
                 Chat With Us on WhatsApp →
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </AnimatedSection>
 
-        {/* FOOTER */}
+        {/* ==========================================
+            FOOTER
+        ========================================== */}
 
-        <View style={styles.footer}>
+        <AnimatedSection style={styles.footer}>
           <View style={styles.footerBrand}>
             <Text style={styles.footerBrandName}>DEE KITCHEN TASTA</Text>
 
@@ -701,10 +1068,12 @@ export default function App() {
           <Text style={styles.copyright}>
             © {new Date().getFullYear()} Dee Kitchen Tasta. All rights reserved.
           </Text>
-        </View>
+        </AnimatedSection>
       </ScrollView>
 
-      {/* FLOATING CART */}
+      {/* ==============================================
+          FLOATING CART
+      ============================================== */}
 
       <Animated.View
         pointerEvents={totalItems > 0 ? "auto" : "none"}
@@ -716,13 +1085,13 @@ export default function App() {
               {
                 translateY: floatingCartAnimation.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [30, 0],
+                  outputRange: [35, 0],
                 }),
               },
               {
                 scale: floatingCartAnimation.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0.9, 1],
+                  outputRange: [0.85, 1],
                 }),
               },
             ],
@@ -760,17 +1129,37 @@ export default function App() {
         </TouchableOpacity>
       </Animated.View>
 
-      {/* BACK TO TOP */}
+      {/* ==============================================
+          BACK TO TOP
+      ============================================== */}
 
-      {showBackToTop && (
-        <TouchableOpacity
-          style={styles.backToTop}
-          onPress={scrollToTop}
-          activeOpacity={0.8}
-        >
+      <Animated.View
+        pointerEvents={showBackToTop ? "auto" : "none"}
+        style={[
+          styles.backToTop,
+          {
+            opacity: backToTopAnimation,
+            transform: [
+              {
+                translateY: backToTopAnimation.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [20, 0],
+                }),
+              },
+              {
+                scale: backToTopAnimation.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.8, 1],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <TouchableOpacity onPress={scrollToTop} activeOpacity={0.8}>
           <Text style={styles.backToTopIcon}>↑</Text>
         </TouchableOpacity>
-      )}
+      </Animated.View>
     </SafeAreaView>
   );
 }
